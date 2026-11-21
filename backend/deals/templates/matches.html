@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Achados · Deals{% endblock %}
+{% block content %}
+<div class="card">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+    <div>
+      <h2 style="margin:0;">🎯 Todos os Achados (Matches)</h2>
+      <span class="muted">Ofertas recentes que casaram com os critérios das suas listas ativas.</span>
+    </div>
+    <form class="inline" method="post" action="/coletar"><button class="secondary">Coletar agora</button></form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="scroll">
+    <table>
+      <thead>
+        <tr>
+          <th></th>
+          <th>Oferta</th>
+          <th>Lista</th>
+          <th>Preço</th>
+          <th>Desc.</th>
+          <th>Score</th>
+          <th>Data</th>
+          <th>Ações</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in matches %}{% set p = m.product %}
+        <tr>
+          <td>{% if p.image_url %}<img class="thumb" src="{{ p.image_url }}" alt="" loading="lazy">{% endif %}</td>
+          <td>
+            <a href="/ofertas/{{ p.id }}">{{ p.title }}</a>
+            <div class="muted">{{ p.store }} · {{ p.source }}{% if p.coupon %} · cupom <b>{{ p.coupon }}</b>{% endif %}</div>
+          </td>
+          <td>
+            {% if m.watchlist %}
+              <a href="/listas/{{ m.watchlist.id }}"><b>{{ m.watchlist.name }}</b></a>
+              {% if m.watchlist.niche %}<br><span class="badge">{{ m.watchlist.niche }}</span>{% endif %}
+            {% else %}
+              -
+            {% endif %}
+          </td>
+          <td>
+            <span class="price">{{ p.price|brl }}</span>
+            {% if p.old_price %}<br><span class="old">{{ p.old_price|brl }}</span>{% endif %}
+          </td>
+          <td>{% if p.discount_pct %}<span class="badge ok">-{{ p.discount_pct|round|int }}%</span>{% endif %}</td>
+          <td>
+            <span class="score {{ 'hi' if m.score >= 50 else 'lo' }}">{{ m.score|round|int }}</span>
+            <ul class="reasons">{% for r in m.reasons %}<li>{{ r }}</li>{% endfor %}</ul>
+          </td>
+          <td class="muted">{{ m.created_at.strftime('%d/%m %H:%M') }}</td>
+          <td>
+            <div style="display:flex;gap:4px;">
+              <button type="button" class="btn-wa" onclick="openDispatchModal({{ p.id }}, '{{ p.title|replace('\'', '\\\'') }}', '{{ p.price }}', '{{ p.old_price or '' }}', '{{ p.discount_pct or '' }}', '{{ p.coupon or '' }}', '{{ p.store|replace('\'', '\\\'') }}', '{{ p.affiliate_url or p.url }}', '{{ p.image_url }}', '{{ m.score|round|int }}')">📱 WhatsApp</button>
+              <a href="{{ p.affiliate_url or p.url }}" target="_blank" rel="noopener" class="btn-icon" title="Abrir link original">🔗</a>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8" class="muted">Ainda sem achados. Eles aparecem conforme as coletas e listas rodarem.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

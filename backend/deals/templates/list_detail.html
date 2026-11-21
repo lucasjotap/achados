@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}{{ wl.name }} · Deals{% endblock %}
+{% block content %}
+<p><a href="/listas">← Voltar para Listas</a></p>
+<div class="card">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+    <div>
+      <h2 style="margin:0;display:inline-block;">{{ wl.name }}</h2>
+      <span class="badge {{ 'ok' if wl.active }}">{{ 'ativa' if wl.active else 'pausada' }}</span>
+      {% if wl.whatsapp_auto_send %}
+        <span class="badge ok">📱 Disparo WhatsApp Ativo</span>
+      {% endif %}
+    </div>
+    <span class="muted">Feed JSON: <a href="/api/watchlists/{{ wl.id }}/matches" target="_blank">/api/watchlists/{{ wl.id }}/matches</a></span>
+  </div>
+
+  <form method="post" action="/listas/{{ wl.id }}" style="margin-top:14px;">
+    {% include "_list_form.html" %}
+    <p style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;">
+      <button>Salvar Alterações</button>
+      <a class="btn secondary" href="/listas/{{ wl.id }}?preview=1">Testar nas ofertas das últimas 72 h</a>
+      <button class="danger" name="_action" value="delete" onclick="return confirm('Apagar a lista e seus achados?')" style="margin-left:auto">Apagar Lista</button>
+    </p>
+  </form>
+</div>
+
+{% if preview is not none %}
+<div class="card" style="margin-top:16px;">
+  <b>Teste: {{ preview|length }} oferta(s) recentes casariam</b> <span class="muted">(simulação sem gravar nada)</span>
+  <div class="scroll" style="margin-top:8px;">
+    <table>
+      <thead>
+        <tr><th></th><th>Oferta</th><th>Preço</th><th>Desc.</th><th>Score</th><th>Ações</th></tr>
+      </thead>
+      <tbody>
+        {% for p, ev in preview %}
+        <tr>
+          {% include "_offer_row.html" %}
+          <td>
+            <span class="score {{ 'hi' if ev.score >= 50 else 'lo' }}">{{ ev.score|round|int }}</span>
+            <ul class="reasons">{% for r in ev.reasons %}<li>{{ r }}</li>{% endfor %}</ul>
+          </td>
+          <td>
+            <div style="display:flex;gap:4px;">
+              <button type="button" class="btn-wa" onclick="openDispatchModal({{ p.id }}, '{{ p.title|replace('\'', '\\\'') }}', '{{ p.price }}', '{{ p.old_price or '' }}', '{{ p.discount_pct or '' }}', '{{ p.coupon or '' }}', '{{ p.store|replace('\'', '\\\'') }}', '{{ p.affiliate_url or p.url }}', '{{ p.image_url }}', '{{ ev.score|round|int }}')">📱 WhatsApp</button>
+              <a href="{{ p.affiliate_url or p.url }}" target="_blank" rel="noopener" class="btn-icon">🔗</a>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="muted">Nada casou. Afrouxe os filtros ou aguarde mais coletas.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+<div class="card" style="margin-top:16px;">
+  <b>Achados gravados desta lista</b> <span class="muted">(mais recentes primeiro)</span>
+  <div class="scroll" style="margin-top:8px;">
+    <table>
+      <thead>
+        <tr><th></th><th>Oferta</th><th>Preço</th><th>Desc.</th><th>Score</th><th>Quando (UTC)</th><th>Ações</th></tr>
+      </thead>
+      <tbody>
+        {% for m in matches %}{% set p = m.product %}
+        <tr>
+          {% include "_offer_row.html" %}
+          <td>
+            <span class="score {{ 'hi' if m.score >= 50 else 'lo' }}">{{ m.score|round|int }}</span>
+            <ul class="reasons">{% for r in m.reasons %}<li>{{ r }}</li>{% endfor %}</ul>
+          </td>
+          <td class="muted">
+            {{ m.created_at.strftime('%d/%m %H:%M') }}
+            {% if m.webhook_status %}<br><span class="muted">webhook: {{ m.webhook_status }}</span>{% endif %}
+          </td>
+          <td>
+            <div style="display:flex;gap:4px;">
+              <button type="button" class="btn-wa" onclick="openDispatchModal({{ p.id }}, '{{ p.title|replace('\'', '\\\'') }}', '{{ p.price }}', '{{ p.old_price or '' }}', '{{ p.discount_pct or '' }}', '{{ p.coupon or '' }}', '{{ p.store|replace('\'', '\\\'') }}', '{{ p.affiliate_url or p.url }}', '{{ p.image_url }}', '{{ m.score|round|int }}')">📱 WhatsApp</button>
+              <a href="{{ p.affiliate_url or p.url }}" target="_blank" rel="noopener" class="btn-icon">🔗</a>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="muted">Ainda sem achados. Eles aparecem conforme novas ofertas forem coletadas.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

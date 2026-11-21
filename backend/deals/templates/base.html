@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Deals · Caçador & Disparador de Promoções{% endblock %}</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <a href="/" class="brand">🔥 <strong>Deals</strong></a>
+  <nav>
+    <a href="/">Ofertas</a>
+    <a href="/achados">Achados</a>
+    <a href="/listas">Listas de Filtro</a>
+    <a href="/whatsapp" class="nav-wa">📱 WhatsApp</a>
+    <a href="/docs" target="_blank" rel="noopener">API Docs</a>
+  </nav>
+  <form class="inline" method="post" action="/coletar" style="margin-left:auto">
+    <button class="secondary" title="Busca novas ofertas nas fontes agora">⚡ Coletar agora</button>
+  </form>
+</header>
+
+<main>
+  {% block content %}{% endblock %}
+</main>
+
+{% include "_dispatch_modal.html" %}
+
+<div id="toast" class="toast"></div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

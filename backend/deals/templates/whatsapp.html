@@ -1,0 +1,203 @@
+{% extends "base.html" %}
+{% block title %}WhatsApp · Deals{% endblock %}
+{% block content %}
+
+<div class="grid">
+  <!-- Status Card -->
+  <div class="card" style="grid-column: span 2;">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+      <div>
+        <h2 style="margin:0;display:flex;align-items:center;gap:8px;">
+          <span>📱</span> WhatsApp Bot Integration (Baileys)
+        </h2>
+        <span class="muted">Gerencie a conexão do WhatsApp para disparo de ofertas em grupos.</span>
+      </div>
+      <div>
+        {% if status.status == "connected" %}
+          <span class="badge ok" style="font-size:0.9rem;padding:6px 12px;">🟢 Conectado</span>
+        {% elif status.status == "scan_qr_code" %}
+          <span class="badge warn" style="font-size:0.9rem;padding:6px 12px;">🟡 Aguardando Leitura do QR Code</span>
+        {% else %}
+          <span class="badge bad" style="font-size:0.9rem;padding:6px 12px;">🔴 {{ status.status|capitalize }}</span>
+        {% endif %}
+      </div>
+    </div>
+
+    <div style="margin-top:20px;">
+      {% if status.status == "connected" %}
+        <div class="alert-box success">
+          <p style="margin:0 0 8px 0;"><b>Sessão ativa e pronta para envio!</b></p>
+          <div class="muted">
+            Usuário conectado: <b>{{ status.user.id or status.user.name or 'Conectado' }}</b>
+          </div>
+          <form method="post" action="/whatsapp/logout" style="margin-top:14px;" onsubmit="return confirm('Deseja realmente desconectar esta sessão do WhatsApp?')">
+            <button class="danger">Desconectar WhatsApp</button>
+          </form>
+        </div>
+      {% elif status.status == "scan_qr_code" and status.qrCode %}
+        <div class="qr-container" style="text-align:center;padding:20px;background:#0f172a;border-radius:8px;">
+          <h3 style="margin-top:0;">Escaneie o QR Code abaixo com seu WhatsApp:</h3>
+          <p class="muted">Abra o WhatsApp no celular > Menu ou Configurações > <b>Aparelhos Conectados</b> > <b>Conectar Aparelho</b>.</p>
+          <div style="display:inline-block;padding:12px;background:#ffffff;border-radius:12px;margin:12px 0;">
+            <img id="qr-code-img" src="{{ status.qrCode }}" alt="QR Code WhatsApp" style="width:260px;height:260px;display:block;" />
+          </div>
+          <p class="muted" style="font-size:0.85rem;">🔄 Atualizando automaticamente...</p>
+        </div>
+      {% else %}
+        <div class="alert-box info">
+          <p><b>Status:</b> {{ status.status }}</p>
+          {% if status.lastError %}
+            <p class="muted">{{ status.lastError }}</p>
+          {% endif %}
+          <p class="muted">O serviço Node.js está inicializando. Se o QR Code demorar a aparecer, certifique-se de que o serviço WhatsApp está rodando na porta 3001.</p>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Grupos Encontrados -->
+<div class="card" style="margin-top:20px;">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+    <div>
+      <h3 style="margin:0;">👥 Grupos do WhatsApp ({{ groups|length }})</h3>
+      <span class="muted">Configure regras de disparo automático por grupo.</span>
+    </div>
+  </div>
+
+  <div class="scroll" style="margin-top:12px;">
+    <table>
+      <thead>
+        <tr>
+          <th>Nome do Grupo</th>
+          <th>Participantes</th>
+          <th>Disparo Automático</th>
+          <th>Score Mínimo</th>
+          <th>Prefixo / Header</th>
+          <th>Último Envio</th>
+          <th>Ação</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for g in groups %}
+        <tr>
+          <td>
+            <b>{{ g.name }}</b>
+            <div class="muted" style="font-size:0.75rem;">{{ g.id }}</div>
+          </td>
+          <td>{{ g.participantsCount }}</td>
+          <form method="post" action="/whatsapp/config">
+            <input type="hidden" name="group_id" value="{{ g.id }}">
+            <input type="hidden" name="name" value="{{ g.name }}">
+            <td>
+              <label style="cursor:pointer;display:flex;align-items:center;gap:6px;">
+                <input type="checkbox" name="auto_send" {{ 'checked' if g.auto_send }}>
+                <span>{{ 'Ativado' if g.auto_send else 'Desativado' }}</span>
+              </label>
+            </td>
+            <td>
+              <input type="number" step="1" name="min_score" value="{{ g.min_score|round|int }}" style="width:70px;">
+            </td>
+            <td>
+              <input type="text" name="custom_header" value="{{ g.custom_header }}" placeholder="Ex.: 🔥 OFERTAS TECH" style="width:160px;">
+            </td>
+            <td class="muted">
+              {% if g.last_sent_at %}
+                {{ g.last_sent_at.strftime('%d/%m %H:%M') }}
+              {% else %}
+                -
+              {% endif %}
+            </td>
+            <td>
+              <button class="secondary" style="padding:4px 8px;font-size:0.8rem;">Salvar</button>
+            </td>
+          </form>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="7" class="muted">
+            {% if status.status == "connected" %}
+              Nenhum grupo encontrado na conta conectada.
+            {% else %}
+              Conecte o WhatsApp escaneando o QR Code acima para listar seus grupos.
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Logs de Disparos -->
+<div class="card" style="margin-top:20px;">
+  <h3 style="margin:0 0 12px 0;">📜 Histórico de Disparos Recentes</h3>
+  <div class="scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>Oferta</th>
+          <th>Grupo</th>
+          <th>Status</th>
+          <th>Data/Hora</th>
+          <th>Detalhes</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for l in logs %}
+        <tr>
+          <td>
+            {% if l.product %}
+              <a href="/ofertas/{{ l.product.id }}">{{ l.product.title[:60] }}...</a>
+            {% else %}
+              Produto #{{ l.product_id }}
+            {% endif %}
+          </td>
+          <td><b>{{ l.group_name or l.group_id }}</b></td>
+          <td>
+            <span class="badge {{ 'ok' if l.status == 'sent' else 'bad' }}">
+              {{ 'Enviado' if l.status == 'sent' else 'Falhou' }}
+            </span>
+          </td>
+          <td class="muted">{{ l.created_at.strftime('%d/%m %H:%M:%S') }}</td>
+          <td>
+            {% if l.error %}
+              <span class="badge bad">{{ l.error[:80] }}</span>
+            {% else %}
+              <span class="muted">OK</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="5" class="muted">Nenhum disparo registrado ainda.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+  // Se estiver na tela de QR code, faz polling para atualizar quando o usuário escanear
+  {% if status.status == "scan_qr_code" or status.status == "connecting" %}
+  setInterval(async () => {
+    try {
+      const res = await fetch('/api/whatsapp/status');
+      const data = await res.json();
+      if (data.status === 'connected') {
+        window.location.reload();
+      } else if (data.status === 'scan_qr_code' && data.qrCode) {
+        const img = document.getElementById('qr-code-img');
+        if (img && img.src !== data.qrCode) {
+          img.src = data.qrCode;
+        }
+      }
+    } catch (e) {
+      console.log('Polling status...', e);
+    }
+  }, 3500);
+  {% endif %}
+</script>
+
+{% endblock %}

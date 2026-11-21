@@ -1,0 +1,43 @@
+<div id="dispatch-modal" class="modal-backdrop" style="display:none;">
+  <div class="modal-dialog">
+    <div class="modal-header">
+      <h3 style="margin:0;display:flex;align-items:center;gap:8px;">
+        <span>📱</span> Enviar Oferta para WhatsApp
+      </h3>
+      <button type="button" class="btn-close" onclick="closeDispatchModal()">&times;</button>
+    </div>
+
+    <div class="modal-body">
+      <div id="modal-deal-summary" class="deal-summary-box">
+        <img id="modal-product-img" src="" alt="Thumbnail" class="modal-thumb" style="display:none;" />
+        <div style="flex:1;">
+          <h4 id="modal-product-title" style="margin:0 0 6px 0;font-size:1rem;color:#f8fafc;"></h4>
+          <div id="modal-product-pricing" style="font-size:0.9rem;color:#94a3b8;"></div>
+        </div>
+      </div>
+
+      <div style="margin-top:14px;">
+        <label style="font-weight:600;display:block;margin-bottom:6px;">🎯 Selecione o(s) Grupo(s) de Destino:</label>
+        <div id="modal-groups-list" class="modal-groups-container">
+          <div class="muted">Carregando grupos do WhatsApp...</div>
+        </div>
+      </div>
+
+      <div style="margin-top:14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <label style="font-weight:600;margin:0;">📝 Mensagem Formatada (Editável):</label>
+          <button type="button" class="btn-small secondary" onclick="resetDealMessage()">Restaurar Original</button>
+        </div>
+        <textarea id="modal-message-text" rows="8" style="width:100%;font-family:monospace;font-size:0.88rem;resize:vertical;"></textarea>
+      </div>
+
+      <div id="modal-status-feedback" style="margin-top:10px;display:none;" class="feedback-box"></div>
+    </div>
+
+    <div class="modal-footer" style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">
+      <button type="button" class="secondary" onclick="copyModalMessage()">📋 Copiar Texto</button>
+      <button type="button" class="secondary" onclick="openInWhatsAppWeb()">🌐 Abrir no WhatsApp Web</button>
+      <button type="button" id="btn-send-bot" class="primary" onclick="sendDealViaBot()">🚀 Disparar via Bot</button>
+    </div>
+  </div>
+</div>

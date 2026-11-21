@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}{{ p.title }} · Deals{% endblock %}
+{% block content %}
+<p><a href="/">← Voltar para Ofertas</a></p>
+<div class="card">
+  <div style="display:flex;gap:20px;flex-wrap:wrap">
+    {% if p.image_url %}<img src="{{ p.image_url }}" alt="" style="width:180px;height:180px;object-fit:contain;background:#fff;border-radius:8px;padding:4px;">{% endif %}
+    <div style="flex:1;min-width:260px">
+      <h2 style="margin:0 0 8px">{{ p.title }}</h2>
+      <div class="muted">{{ p.store }} · {{ p.source }} · {{ p.category }}</div>
+      <p style="margin:12px 0;">
+        <span class="price" style="font-size:26px;font-weight:bold;">{{ p.price|brl }}</span>
+        {% if p.old_price %}
+          <span class="old" style="font-size:18px;margin-left:8px;">{{ p.old_price|brl }}</span>
+          <span class="badge ok" style="margin-left:6px;">-{{ p.discount_pct|round|int }}%</span>
+        {% endif %}
+      </p>
+      {% if p.coupon %}
+        <p style="margin:8px 0;">🎟️ Cupom de Desconto: <b style="background:#1e293b;padding:3px 8px;border-radius:4px;font-size:1.1rem;color:#f59e0b;">{{ p.coupon }}</b></p>
+      {% endif %}
+      
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:16px 0;">
+        <button type="button" class="btn-wa" style="padding:10px 18px;font-size:1rem;" onclick="openDispatchModal({{ p.id }}, '{{ p.title|replace('\'', '\\\'') }}', '{{ p.price }}', '{{ p.old_price or '' }}', '{{ p.discount_pct or '' }}', '{{ p.coupon or '' }}', '{{ p.store|replace('\'', '\\\'') }}', '{{ p.affiliate_url or p.url }}', '{{ p.image_url }}')">📱 Enviar para WhatsApp</button>
+        {% if p.url %}<a class="btn secondary" href="{{ p.url }}" target="_blank" rel="noopener">Ver Oferta na Loja</a>{% endif %}
+        {% if p.affiliate_url %}<a class="btn secondary" href="{{ p.affiliate_url }}" target="_blank" rel="noopener">Link de Afiliado</a>{% endif %}
+      </div>
+
+      <div class="muted" style="font-size:0.85rem;">
+        Primeira observação: {{ p.first_seen.strftime('%d/%m/%Y %H:%M') }} · Última: {{ p.last_seen.strftime('%d/%m/%Y %H:%M') }} (UTC)
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card" style="margin-top:16px;">
+  <b>Histórico de Preço Observado</b> <span class="muted">(inclui repostagens do mesmo produto na mesma loja)</span>
+  {% if points %}<svg class="chart" viewBox="0 0 600 120" preserveAspectRatio="none"><polyline points="{{ points }}"/></svg>{% endif %}
+  <div class="scroll" style="margin-top:10px;">
+    <table>
+      <thead>
+        <tr><th>Quando (UTC)</th><th>Preço</th><th>"De" Informado</th><th>Anúncio</th></tr>
+      </thead>
+      <tbody>
+        {% for pp, prod in history|reverse %}
+        <tr>
+          <td>{{ pp.seen_at.strftime('%d/%m/%Y %H:%M') }}</td>
+          <td><b>{{ pp.price|brl }}</b></td>
+          <td class="muted">{{ pp.old_price|brl }}</td>
+          <td class="muted"><a href="/ofertas/{{ prod.id }}">{{ prod.source }} #{{ prod.external_id }}</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

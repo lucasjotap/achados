@@ -1,0 +1,31 @@
+version: "3.8"
+
+services:
+  deals-app:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: deals-app
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=sqlite:////app/data/deals.db
+      - WHATSAPP_SERVICE_URL=http://whatsapp-service:3001
+      - SCHEDULER_ENABLED=true
+      - COLLECT_INTERVAL_MINUTES=10
+    volumes:
+      - ./data:/app/data
+    depends_on:
+      - whatsapp-service
+    restart: unless-stopped
+
+  whatsapp-service:
+    build:
+      context: ./whatsapp-service
+      dockerfile: Dockerfile
+    container_name: deals-whatsapp
+    ports:
+      - "3001:3001"
+    volumes:
+      - ./whatsapp-service/auth_info_baileys:/app/auth_info_baileys
+    restart: unless-stopped
