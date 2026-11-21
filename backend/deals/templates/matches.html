@@ -7,8 +7,20 @@
       <h2 style="margin:0;">🎯 Todos os Achados (Matches)</h2>
       <span class="muted">Ofertas recentes que casaram com os critérios das suas listas ativas.</span>
     </div>
-    <form class="inline" method="post" action="/coletar"><button class="secondary">Coletar agora</button></form>
+    <div style="display:flex;gap:8px;">
+      <button type="button" class="btn-wa" onclick="sendTopNToWhatsApp(5)">⚡ Disparar Top 5 para WhatsApp</button>
+      <form class="inline" method="post" action="/coletar"><button class="secondary">⚡ Coletar agora</button></form>
+    </div>
   </div>
+</div>
+
+<!-- Barra de Ações em Massa (Batch) -->
+<div id="batch-bar" class="batch-action-bar" style="display:none;">
+  <div style="display:flex;align-items:center;gap:12px;">
+    <span><b id="selected-count">0</b> oferta(s) selecionada(s)</span>
+    <button type="button" class="btn-small secondary" onclick="clearAllSelections()">Desmarcar todos</button>
+  </div>
+  <button type="button" class="btn-wa" onclick="openBatchDispatchModal()">🚀 Disparar Selecionados para WhatsApp</button>
 </div>
 
 <div class="card">
@@ -16,6 +28,7 @@
     <table>
       <thead>
         <tr>
+          <th style="width:36px;"><input type="checkbox" id="check-all" onclick="toggleSelectAll(this)" title="Selecionar todos"></th>
           <th></th>
           <th>Oferta</th>
           <th>Lista</th>
@@ -29,6 +42,7 @@
       <tbody>
         {% for m in matches %}{% set p = m.product %}
         <tr>
+          <td><input type="checkbox" class="deal-select-check" value="{{ p.id }}" data-title="{{ p.title|replace('\'', '\\\'') }}" onchange="updateBatchBar()"></td>
           <td>{% if p.image_url %}<img class="thumb" src="{{ p.image_url }}" alt="" loading="lazy">{% endif %}</td>
           <td>
             <a href="/ofertas/{{ p.id }}">{{ p.title }}</a>
@@ -60,7 +74,7 @@
           </td>
         </tr>
         {% else %}
-        <tr><td colspan="8" class="muted">Ainda sem achados. Eles aparecem conforme as coletas e listas rodarem.</td></tr>
+        <tr><td colspan="9" class="muted">Ainda sem achados. Eles aparecem conforme as coletas e listas rodarem.</td></tr>
         {% endfor %}
       </tbody>
     </table>

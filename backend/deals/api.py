@@ -198,6 +198,13 @@ class SendWhatsAppIn(BaseModel):
     custom_header: str | None = None
 
 
+class BatchSendIn(BaseModel):
+    product_ids: list[int]
+    group_ids: list[str]
+    delay_seconds: float = 2.5
+    custom_header: str | None = None
+
+
 @router.get("/whatsapp/status")
 def whatsapp_status():
     return whatsapp_client.get_status()
@@ -271,6 +278,51 @@ def send_deal(data: SendWhatsAppIn, db: Session = Depends(get_db)):
         "results": results,
         "whatsapp_web_url": generate_whatsapp_web_url(text),
     }
+
+
+@router.post("/whatsapp/batch-send")
+def batch_send_deals(data: BatchSendIn, db: Session = Depends(get_db)):
+    import time
+
+    if not data.product_ids:
+        raise HTTPException(400, "Nenhum produto selecionado")
+    if not data.group_ids:
+        raise HTTPException(400, "Nenhum grupo selecionado")
+
+    dispatched = []
+    for i, pid in enumerate(data.product_ids):
+        product = db.get(Product, pid)
+        if not product:
+            continue
+        text = format_deal_message(product=product, custom_header=data.custom_header)
+        resp = whatsapp_client.send_deal(group_ids=data.group_ids, text=text, image_url=product.image_url)
+        now = utcnow()
+        for r in resp.get("results", []):
+            gid = r.get("jid")
+            success = r.get("success", False)
+            group_record = db.get(WhatsAppGroup, gid)
+            db.add(DispatchLog(
+                product_id=product.id,
+                group_id=gid,
+                group_name=group_record.name if group_record else gid,
+                status="sent" if success else "failed",
+                message_text=text,
+                error=r.get("error", "") if not success else "",
+                created_at=now,
+            ))
+            if group_record and success:
+                group_record.last_sent_at = now
+        db.commit()
+        dispatched.append({"product_id": pid, "title": product.title, "success": resp.get("success", False)})
+        if i < len(data.product_ids) - 1 and data.delay_seconds > 0:
+            time.sleep(data.delay_seconds)
+
+    return {
+        "success": True,
+        "count": len(dispatched),
+        "dispatched": dispatched,
+    }
+
 
 
 @router.post("/whatsapp/logout")

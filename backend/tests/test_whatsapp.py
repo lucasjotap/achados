@@ -65,3 +65,19 @@ def test_api_whatsapp_status():
         assert res.status_code == 200
         data = res.json()
         assert "status" in data
+
+
+def test_api_whatsapp_batch_send(sample_product):
+    app = create_app()
+    with TestClient(app) as client:
+        payload = {
+            "product_ids": [sample_product],
+            "group_ids": ["120363434016133488@g.us"],
+            "delay_seconds": 0,
+        }
+        res = client.post("/api/whatsapp/batch-send", json=payload)
+        assert res.status_code == 200
+        data = res.json()
+        assert data["success"] is True
+        assert data["count"] == 1
+

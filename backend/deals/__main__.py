@@ -17,6 +17,10 @@ def main() -> None:
     collect.add_argument("--source", action="append", help="limita a uma fonte (repetível)")
     sub.add_parser("init-db", help="cria as tabelas")
     sub.add_parser("sources", help="mostra o status das fontes")
+    batch_p = sub.add_parser("batch-send", help="dispara as N melhores ofertas para o WhatsApp")
+    batch_p.add_argument("--limit", type=int, default=3, help="quantidade de ofertas")
+    batch_p.add_argument("--group", default="120363434016133488@g.us", help="JID do grupo")
+    batch_p.add_argument("--delay", type=float, default=3.0, help="pausa entre mensagens em segundos")
     args = parser.parse_args()
 
     if args.cmd in (None, "serve"):
@@ -41,6 +45,24 @@ def main() -> None:
 
         summary = run_collection(args.source)
         print(json.dumps(summary.runs, ensure_ascii=False, indent=2))
+    elif args.cmd == "batch-send":
+        import time
+        from .db import session_scope
+        from .models import Match, Product
+        from .whatsapp_client import format_deal_message, whatsapp_client
+
+        with session_scope() as s:
+            matches = s.query(Match).order_by(Match.id.desc()).limit(args.limit).all()
+            print(f"Disparando {len(matches)} ofertas para o grupo {args.group}...")
+            for i, m in enumerate(matches):
+                p = m.product
+                msg = format_deal_message(product=p, score=m.score, reasons=m.reasons, watchlist_name=m.watchlist.name if m.watchlist else None)
+                resp = whatsapp_client.send_deal(group_ids=[args.group], text=msg, image_url=p.image_url)
+                print(f" [{i+1}/{len(matches)}] {p.title[:45]}... -> {'OK' if resp.get('success') else 'FALHA'}")
+                if i < len(matches) - 1:
+                    time.sleep(args.delay)
+            print("Envio em lote concluído!")
+
 
 
 if __name__ == "__main__":

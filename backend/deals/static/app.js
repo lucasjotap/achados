@@ -1,5 +1,7 @@
 let currentModalDeal = null;
 let cachedGroups = null;
+let isBatchMode = false;
+let batchSelectedProductIds = [];
 
 function showToast(message, isError = false) {
   const toast = document.getElementById('toast');
@@ -83,7 +85,7 @@ function renderGroupCheckboxes(groups) {
   if (!container) return;
 
   if (!groups || !groups.length) {
-    container.innerHTML = '<div class="muted">Nenhum grupo encontrado na conta conectada. Você pode enviar diretamente pelo WhatsApp Web usando o botão abaixo.</div>';
+    container.innerHTML = '<div class="muted">Nenhum grupo encontrado na conta conectada.</div>';
     return;
   }
 
@@ -91,7 +93,7 @@ function renderGroupCheckboxes(groups) {
     .map(
       (g) => `
     <label class="group-check-item">
-      <input type="checkbox" name="modal_target_group" value="${g.id}" ${g.auto_send ? 'checked' : ''} />
+      <input type="checkbox" name="modal_target_group" value="${g.id}" ${g.name === 'trials' || g.auto_send ? 'checked' : ''} />
       <span><b>${g.name}</b> <small class="muted">(${g.participantsCount || 0} membros)</small></span>
     </label>
   `
@@ -99,7 +101,76 @@ function renderGroupCheckboxes(groups) {
     .join('');
 }
 
+// ---- Seleção Múltipla e Batch -----------------------------------------------
+
+function updateBatchBar() {
+  const checked = document.querySelectorAll('input.deal-select-check:checked');
+  const count = checked.length;
+  const bar = document.getElementById('batch-bar');
+  const countEl = document.getElementById('selected-count');
+
+  if (countEl) countEl.textContent = count;
+  if (bar) {
+    bar.style.display = count > 0 ? 'flex' : 'none';
+  }
+}
+
+function toggleSelectAll(master) {
+  const checks = document.querySelectorAll('input.deal-select-check');
+  checks.forEach((c) => (c.checked = master.checked));
+  updateBatchBar();
+}
+
+function clearAllSelections() {
+  const checks = document.querySelectorAll('input.deal-select-check');
+  checks.forEach((c) => (c.checked = false));
+  const master = document.getElementById('check-all');
+  if (master) master.checked = false;
+  updateBatchBar();
+}
+
+function openBatchDispatchModal() {
+  const checked = Array.from(document.querySelectorAll('input.deal-select-check:checked'));
+  if (!checked.length) {
+    showToast('Nenhuma oferta selecionada!', true);
+    return;
+  }
+
+  isBatchMode = true;
+  batchSelectedProductIds = checked.map((c) => parseInt(c.value, 10));
+
+  const modal = document.getElementById('dispatch-modal');
+  if (!modal) return;
+
+  document.getElementById('modal-product-title').textContent = `🚀 Disparo em Massa: ${batchSelectedProductIds.length} Ofertas Selecionadas`;
+  document.getElementById('modal-product-pricing').textContent = `As ${batchSelectedProductIds.length} ofertas serão enviadas em sequência para os grupos marcados, com intervalo de segurança anti-ban.`;
+
+  const imgEl = document.getElementById('modal-product-img');
+  imgEl.style.display = 'none';
+
+  document.getElementById('modal-message-text').value = `[Modo Envio em Lote: ${batchSelectedProductIds.length} produtos]\nCada produto será formatado automaticamente com foto, preço, desconto, cupom e link.`;
+
+  const feedback = document.getElementById('modal-status-feedback');
+  feedback.style.display = 'none';
+  feedback.textContent = '';
+  feedback.className = 'feedback-box';
+
+  modal.style.display = 'flex';
+  loadWhatsAppGroups();
+}
+
+function sendTopNToWhatsApp(n = 5) {
+  const checks = Array.from(document.querySelectorAll('input.deal-select-check'));
+  clearAllSelections();
+  checks.slice(0, n).forEach((c) => (c.checked = true));
+  updateBatchBar();
+  openBatchDispatchModal();
+}
+
+// ---- Modal Único ------------------------------------------------------------
+
 function openDispatchModal(productId, title, price, oldPrice, discountPct, coupon, store, url, imageUrl, score) {
+  isBatchMode = false;
   currentModalDeal = {
     productId,
     title,
@@ -148,6 +219,7 @@ function closeDispatchModal() {
 }
 
 function resetDealMessage() {
+  if (isBatchMode) return;
   if (!currentModalDeal) return;
   document.getElementById('modal-message-text').value = buildDefaultDealMessage(currentModalDeal);
 }
@@ -169,8 +241,6 @@ function openInWhatsAppWeb() {
 }
 
 async function sendDealViaBot() {
-  if (!currentModalDeal) return;
-  const text = document.getElementById('modal-message-text').value;
   const checkboxes = document.querySelectorAll('input[name="modal_target_group"]:checked');
   const targetGroupIds = Array.from(checkboxes).map((cb) => cb.value);
 
@@ -185,6 +255,48 @@ async function sendDealViaBot() {
   }
 
   sendBtn.disabled = true;
+
+  if (isBatchMode) {
+    sendBtn.textContent = `Disparando ${batchSelectedProductIds.length} ofertas...`;
+    feedback.textContent = `⏳ Enviando lote de ${batchSelectedProductIds.length} ofertas com pausa de 3 segundos entre elas para evitar bloqueio...`;
+    feedback.className = 'feedback-box info';
+    feedback.style.display = 'block';
+
+    try {
+      const res = await fetch('/api/whatsapp/batch-send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          product_ids: batchSelectedProductIds,
+          group_ids: targetGroupIds,
+          delay_seconds: 3.0,
+        }),
+      });
+
+      const data = await res.json();
+      if (res.ok && data.success) {
+        feedback.textContent = `✅ Sucesso! ${data.count} ofertas foram enviadas para o WhatsApp!`;
+        feedback.className = 'feedback-box success';
+        showToast(`🚀 ${data.count} ofertas enviadas com sucesso!`);
+        clearAllSelections();
+        setTimeout(() => closeDispatchModal(), 2500);
+      } else {
+        feedback.textContent = `❌ Erro no envio em lote: ${data.detail || data.error || 'Falha no disparo'}`;
+        feedback.className = 'feedback-box error';
+      }
+    } catch (err) {
+      feedback.textContent = `❌ Erro de conexão com o servidor: ${err.message}`;
+      feedback.className = 'feedback-box error';
+    } finally {
+      sendBtn.disabled = false;
+      sendBtn.textContent = '🚀 Disparar via Bot';
+    }
+    return;
+  }
+
+  // Envio Individual
+  if (!currentModalDeal) return;
+  const text = document.getElementById('modal-message-text').value;
   sendBtn.textContent = 'Disparando...';
   feedback.style.display = 'none';
 

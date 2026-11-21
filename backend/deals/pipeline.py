@@ -215,12 +215,16 @@ def deliver_webhooks(session: Session, matches: list[Match], client: httpx.Clien
 
 def deliver_whatsapp_matches(session: Session, matches: list[Match]) -> None:
     """Dispara os matches para os grupos de WhatsApp configurados nas listas."""
+    import time
     from .whatsapp_client import whatsapp_client, format_deal_message
     from .models import DispatchLog, WhatsAppGroup
     from .config import get_settings
 
     settings = get_settings()
-    for m in matches:
+    # Limita o lote por rodada para segurança anti-ban (máx 8 por ciclo)
+    batch = matches[:8]
+
+    for idx, m in enumerate(batch):
         wl = m.watchlist
         if not wl:
             continue
@@ -236,7 +240,6 @@ def deliver_whatsapp_matches(session: Session, matches: list[Match]) -> None:
         if m.score < min_score:
             continue
 
-        now = utcnow()
         product = m.product
         if not product:
             continue
@@ -249,12 +252,12 @@ def deliver_whatsapp_matches(session: Session, matches: list[Match]) -> None:
         )
 
         for gid in target_groups:
+            now = utcnow()
             group_record = session.get(WhatsAppGroup, gid)
-            if group_record and group_record.last_sent_at:
-                diff = (now - group_record.last_sent_at).total_seconds()
-                if diff < settings.whatsapp_rate_limit_seconds:
-                    log.info("Rate limit no grupo %s (enviado há %.0fs)", gid, diff)
-                    continue
+
+            # Pausa de segurança de 3 segundos entre mensagens consecutivas no mesmo lote
+            if idx > 0:
+                time.sleep(3)
 
             resp = whatsapp_client.send_deal(
                 group_ids=[gid],

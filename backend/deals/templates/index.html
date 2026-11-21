@@ -45,10 +45,20 @@
     </form>
   </div>
 
+  <!-- Barra de Ações em Massa (Batch) -->
+  <div id="batch-bar" class="batch-action-bar" style="display:none;margin-bottom:12px;">
+    <div style="display:flex;align-items:center;gap:12px;">
+      <span><b id="selected-count">0</b> oferta(s) selecionada(s)</span>
+      <button type="button" class="btn-small secondary" onclick="clearAllSelections()">Desmarcar todos</button>
+    </div>
+    <button type="button" class="btn-wa" onclick="openBatchDispatchModal()">🚀 Disparar Selecionados para WhatsApp</button>
+  </div>
+
   <div class="scroll">
     <table>
       <thead>
         <tr>
+          <th style="width:36px;"><input type="checkbox" id="check-all" onclick="toggleSelectAll(this)" title="Selecionar todos"></th>
           <th></th>
           <th>Oferta</th>
           <th>Preço</th>
@@ -60,6 +70,7 @@
       <tbody>
         {% for p in offers %}
         <tr>
+          <td><input type="checkbox" class="deal-select-check" value="{{ p.id }}" data-title="{{ p.title|replace('\'', '\\\'') }}" onchange="updateBatchBar()"></td>
           {% include "_offer_row.html" %}
           <td class="muted">{{ p.last_seen.strftime('%d/%m %H:%M') }}</td>
           <td>
@@ -71,7 +82,7 @@
         </tr>
         {% else %}
         <tr>
-          <td colspan="6" class="muted">Nada coletado ainda. Clique em "Coletar agora" ou espere o agendador.</td>
+          <td colspan="7" class="muted">Nada coletado ainda. Clique em "Coletar agora" ou espere o agendador.</td>
         </tr>
         {% endfor %}
       </tbody>
