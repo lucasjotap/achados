@@ -13,6 +13,7 @@ def main() -> None:
     serve = sub.add_parser("serve", help="sobe painel + API + coleta agendada")
     serve.add_argument("--host", default="0.0.0.0")
     serve.add_argument("--port", type=int, default=8000)
+    serve.add_argument("--reload", action="store_true", default=False, help="recarrega automaticamente ao alterar código")
     collect = sub.add_parser("collect", help="roda uma coleta agora e sai")
     collect.add_argument("--source", action="append", help="limita a uma fonte (repetível)")
     sub.add_parser("init-db", help="cria as tabelas")
@@ -26,7 +27,14 @@ def main() -> None:
     if args.cmd in (None, "serve"):
         import uvicorn
 
-        uvicorn.run("deals.app:app", host=getattr(args, "host", "0.0.0.0"), port=getattr(args, "port", 8000))
+        reload_dirs = ["backend/deals"] if getattr(args, "reload", False) else None
+        uvicorn.run(
+            "deals.app:app",
+            host=getattr(args, "host", "0.0.0.0"),
+            port=getattr(args, "port", 8000),
+            reload=getattr(args, "reload", False),
+            reload_dirs=reload_dirs,
+        )
         return
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
